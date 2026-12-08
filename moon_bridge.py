@@ -47,8 +47,10 @@ import threading
 import time
 import webbrowser
 
-HERE = pathlib.Path(__file__).resolve().parent
-WEB = HERE / "web"
+FROZEN = getattr(sys, "frozen", False)
+# Frozen (PyInstaller .exe): web/ ships inside the bundle, settings.json sits next to the .exe.
+HERE = pathlib.Path(sys.executable if FROZEN else __file__).resolve().parent
+WEB = pathlib.Path(getattr(sys, "_MEIPASS", HERE)) / "web"
 INDEX = WEB / "index.html"
 SETTINGS = HERE / "settings.json"
 
@@ -131,7 +133,9 @@ def native_dialog(kind: str) -> str:
     the platform -- a 200 ms subprocess is the boring, reliable answer.*
     """
     try:
-        proc = subprocess.run([sys.executable, "-c", _DIALOG_SRC, kind],
+        # A frozen .exe has no `-c`: it re-runs itself with --dialog (see __main__).
+        cmd = [sys.executable, "--dialog", kind] if FROZEN else [sys.executable, "-c", _DIALOG_SRC, kind]
+        proc = subprocess.run(cmd,
                               capture_output=True, text=True, timeout=300)
         return proc.stdout.strip()
     except (subprocess.TimeoutExpired, OSError):
@@ -426,4 +430,11 @@ def main(argv: list[str]) -> int:
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 2 and sys.argv[1] == "--dialog":
+        if sys.stdout is None:            # windowed .exe: reattach the pipe the parent handed us
+            sys.stdout = open(1, "w", closefd=False)
+        sys.argv = [sys.argv[0], sys.argv[2]]
+        exec(_DIALOG_SRC)
+        sys.stdout.flush()
+        raise SystemExit(0)
     raise SystemExit(main(sys.argv[1:]))

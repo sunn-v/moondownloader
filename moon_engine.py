@@ -75,6 +75,12 @@ if not HAVE_CURL_CFFI:
 print(f"datanodes: up to {DN_LANES} persistent browser window(s) "
       "(set MOON_DN_LANES to change)")
 
+
+def _app_dir():
+    """Frozen .exe: proxies.txt and run logs live next to the .exe, not in the temp unpack dir."""
+    return os.path.dirname(sys.executable if getattr(sys, "frozen", False) else os.path.abspath(__file__))
+
+
 class Engine:
 
     def __init__(self):
@@ -127,7 +133,7 @@ class Engine:
         self._gate   = None
         self._active_kill_events = set()
 
-        self.proxy_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "proxies.txt")
+        self.proxy_path = os.path.join(_app_dir(), "proxies.txt")
         self._proxy_mtime = 0.0
         self._proxy_status = "none_configured"
         self._last_proxy_check = 0.0
@@ -510,7 +516,7 @@ class Engine:
         await _PROXY_POOL.close_all()
         telem.finish()
 
-        base = os.path.dirname(os.path.abspath(__file__))
+        base = _app_dir()
         try:
             lp, jp = telem.save(base)
             self.log(f"📊  {os.path.basename(lp)}", "info")
